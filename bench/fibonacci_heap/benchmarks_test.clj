@@ -63,8 +63,8 @@
                               (fn [data] [data (element->priority data)]))))
     (when fibonacci-heap
       (println "------------------------------------------------------")
-      (println variant-name num-elements "elements into my fibonacci-heap")
-      (cc/quick-bench (driver priority-map
+      (println variant-name num-elements "elements into fibonacci-heap-clj")
+      (cc/quick-bench (driver fibonacci-heap
                               conj
                               pop
                               operations

@@ -1,12 +1,16 @@
 (ns fibonacci-heap.core
-  (:require
-   [tuh8888.clojure-utils :refer [cond-pred->]])
+  "A persistent Fibonacci heap that behaves like a priority map: keys are
+  items, values are their priorities, and `peek`/`pop` give the entry with
+  the lowest priority according to the heap's comparator."
   (:import (clojure.lang APersistentMap
+                         IHashEq
                          ILookup
                          IPersistentMap
                          IPersistentStack
                          IReduce
-                         MapEntry)))
+                         MapEntry
+                         MapEquivalence)
+           (java.util Map)))
 
 (defrecord Node [priority parent children mark])
 
@@ -230,11 +234,14 @@
             this   (-> nodes
                        (assoc-in [k :priority] priority)
                        (->> (FibonacciHeap. min-k cmp roots))
-                       (cond-pred-> #(and parent (or delete? (p< % k parent)))
-                                    (-> (cut parent k)
-                                        (check-nodes)
-                                        (cascading-cut parent)
-                                        (check-nodes))))
+                       (as-> h
+                         (if (and parent (or delete? (p< h k parent)))
+                           (-> h
+                               (cut parent k)
+                               (check-nodes)
+                               (cascading-cut parent)
+                               (check-nodes))
+                           h)))
             nodes  (.nodes this)
             roots  (.roots this)
             min-k  (.min-k this)
@@ -247,6 +254,23 @@
             (check-nodes))))
   Object
     (toString [this] (str (.seq this)))
+    (equals [this o] (.equiv this o))
+    (hashCode [_]
+      (reduce + 0 (map (fn [[k node]] (bit-xor (hash k) (hash (:priority node))))
+                       nodes)))
+  MapEquivalence
+  Map
+    (size [_] (count nodes))
+    (isEmpty [_] (empty? nodes))
+    (containsValue [_ v] (boolean (some #(= v (:priority %)) (vals nodes))))
+    (get [_ k] (node-get k nodes :priority))
+    (keySet [this] (set (map key (.seq this))))
+    (values [this] (map val (.seq this)))
+    (entrySet [this] (set (.seq this)))
+    (put [_ _ _] (throw (UnsupportedOperationException.)))
+    (remove [_ _] (throw (UnsupportedOperationException.)))
+    (putAll [_ _] (throw (UnsupportedOperationException.)))
+    (clear [_] (throw (UnsupportedOperationException.)))
   IPersistentMap
     (count [_] (count nodes))
     (assoc [this k priority]
@@ -258,58 +282,68 @@
         (decrease-priority this k priority)
         (insert this k priority)))
     (cons [this [k v]] (assoc this k v))
+    (empty [_] (FibonacciHeap. nil cmp #{} {}))
+    (equiv [this o]
+      (and (map? o)
+           (= (count nodes) (count o))
+           (every? (fn [[k node]]
+                     (and (contains? o k) (= (:priority node) (get o k))))
+                   nodes)))
     (containsKey [_ k] (contains? nodes k))
-    (entryAt [_ k] [(node-get k nodes :priority) k])
+    (entryAt [_ k]
+      (when (contains? nodes k)
+        (MapEntry. k (node-get k nodes :priority))))
     (seq [_]
       (when-not (nil? min-k)
         (->> nodes
-             (sort-by (comp :priority val))
-             (map key))))
+             (sort-by (comp :priority val) cmp)
+             (map (fn [[k node]] (MapEntry. k (:priority node))))
+             seq)))
     (without [this k]
-      (-> this
-          (check-nodes)
-          (decrease-priority k Integer/MIN_VALUE true)
-          (check-nodes)
-          pop
-          (check-nodes)))
+      (if (contains? nodes k)
+        (-> this
+            (check-nodes)
+            (decrease-priority k nil true)
+            (check-nodes)
+            pop
+            (check-nodes))
+        this))
   ILookup
     (valAt [_ k] (node-get k nodes :priority))
-    (valAt [this item not-found] (or (get this item) not-found))
+    (valAt [_ k not-found]
+      (if (contains? nodes k) (node-get k nodes :priority) not-found))
+  IHashEq
+    (hasheq [_]
+      (hash-unordered-coll (map (fn [[k node]] (MapEntry. k (:priority node)))
+                                nodes)))
   IPersistentStack
-    (peek [_] (MapEntry. min-k (node-get min-k nodes :priority)))
+    (peek [_]
+      (when-not (nil? min-k) (MapEntry. min-k (node-get min-k nodes :priority))))
     (pop [this]
       (-> this
           (check-nodes)
           remove-min
           (check-nodes)))
   IReduce
+    ;; Reduces over entries in priority order, lowest first.
     (reduce [this f]
-      (let [val (peek this)]
-        (pop this)
-        (reduce f val this)))
+      (if (empty? this)
+        (f)
+        (reduce f (peek this) (pop this))))
     (reduce [this f start]
-      (loop [ret start]
-        (if (empty? this)
+      (loop [h this ret start]
+        (if (empty? h)
           ret
-          (let [val (peek this)]
-            (pop this)
-            (let [ret (f ret val)]
-              (if (reduced? ret) @ret (recur ret))))))))
+          (let [ret (f ret (peek h))]
+            (if (reduced? ret) @ret (recur (pop h) ret)))))))
 
 
 
 
 (defmethod print-method FibonacciHeap [o w] (print-method (seq o) w))
 
-(defn make-heap ([cmp] (FibonacciHeap. nil cmp #{} {})) ([] (make-heap <)))
-
-(comment
-  (let [queue (-> (make-heap)
-                  (assoc :a 1)
-                  (assoc :b 2)
-                  (assoc :c 3)
-                  (assoc :d 0))]
-    (reduce
-     (fn [v [k _]] (when (= k :a) (println k) (assoc queue :c 1)) (conj v k))
-     []
-     queue)))
+(defn make-heap
+  "Returns an empty heap. `cmp` is a less-than predicate on priorities
+  (default `<`); the entry whose priority is least under `cmp` is at the top."
+  ([cmp] (FibonacciHeap. nil cmp #{} {}))
+  ([] (make-heap <)))

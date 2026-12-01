@@ -1,19 +1,44 @@
 #+title: fibonacci-heap-clj
 
-A pure Clojure Fibonacci heap that works like a priority map, modelled on [[https://github.com/w01fe/fibonacci-heap][w01fe/fibonacci-heap]] with comparable performance.
+A persistent, pure Clojure Fibonacci heap that works like a priority map. Keys are items and values are their priorities. =peek= returns the entry with the lowest priority, =pop= removes it, and =assoc= on an existing key decreases its priority.
 
-Moved from [[https://github.com/harrison-p-l/datascript-shortest-path][datascript-shortest-path]], where it backs Dijkstra's algorithm.
+Originally part of [[https://github.com/harrison-p-l/datascript-shortest-path][datascript-shortest-path]], where it backs Dijkstra's algorithm. It is modelled on [[https://github.com/w01fe/fibonacci-heap][w01fe/fibonacci-heap]].
+
+* Installation
+
+#+begin_src clojure
+;; deps.edn
+{:deps {io.github.harrison-p-l/fibonacci-heap-clj {:git/sha "..."}}}
+#+end_src
 
 * Usage
 
 #+begin_src clojure
 (require '[fibonacci-heap.core :as fh])
 
-(-> (fh/make-heap)
-    (assoc :a 3)
-    (assoc :b 1)
-    peek)
-;; => [:b 1]
+(def h (-> (fh/make-heap)
+           (assoc :a 3)
+           (assoc :b 1)
+           (assoc :c 2)))
+
+(peek h)            ;; => [:b 1]
+(pop h)             ;; => ([:c 2] [:a 3])
+(assoc h :a 0)      ;; decrease :a's priority; it is now at the top
+(dissoc h :c)       ;; remove any key
+(seq h)             ;; => ([:b 1] [:c 2] [:a 3]), entries in priority order
+(= h {:a 3 :b 1 :c 2}) ;; => true
+
+;; A custom less-than predicate on priorities, here a max-heap.
+(fh/make-heap >)
+#+end_src
+
+Priorities can only decrease. =assoc= with a priority that is worse under the comparator throws an =ex-info=.
+
+* Development
+
+#+begin_src sh
+clojure -M:test    # unit and property tests
+clojure -M:bench   # benchmarks against priority-map, w01fe/fibonacci-heap and shams/priority-queue
 #+end_src
 
 * License
