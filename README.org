@@ -1,0 +1,23 @@
+#+title: fibonacci-heap-clj
+
+A pure Clojure Fibonacci heap that works like a priority map, modelled on [[https://github.com/w01fe/fibonacci-heap][w01fe/fibonacci-heap]] with comparable performance.
+
+Moved from [[https://github.com/harrison-p-l/datascript-shortest-path][datascript-shortest-path]], where it backs Dijkstra's algorithm.
+
+* Usage
+
+#+begin_src clojure
+(require '[fibonacci-heap.core :as fh])
+
+(-> (fh/make-heap)
+    (assoc :a 3)
+    (assoc :b 1)
+    peek)
+;; => [:b 1]
+#+end_src
+
+* License
+
+Copyright © 2022 Harrison
+
+Distributed under the Eclipse Public License version 1.0.
