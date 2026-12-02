@@ -1,0 +1,18 @@
+;;!zprint {:width 1000 :map {:sort? false}}
+{:paths   ["src"]
+ :deps    {org.clojure/clojure {:mvn/version "1.11.0"}}
+ :aliases {:dev   {:extra-paths ["test"]
+                   :extra-deps  {org.clojure/test.check {:mvn/version "1.1.1"}}}
+           :test  {:extra-paths ["test"]
+                   :extra-deps  {org.clojure/test.check               {:mvn/version "1.1.1"}
+                                 io.github.cognitect-labs/test-runner {:git/sha "48c3c67"
+                                                                       :git/tag "v0.5.0"}}
+                   :main-opts   ["-m" "cognitect.test-runner"]}
+           :bench {:extra-paths ["bench"]
+                   :extra-deps  {io.github.cognitect-labs/test-runner {:git/sha "48c3c67"
+                                                                       :git/tag "v0.5.0"}
+                                 org.clojure/data.priority-map        {:mvn/version "1.1.0"}
+                                 w01fe/fibonacci-heap                 {:mvn/version "0.0.1-SNAPSHOT"}
+                                 criterium/criterium                  {:mvn/version "0.4.6"}
+                                 shams/priority-queue                 {:mvn/version "0.1.2"}}
+                   :main-opts   ["-m" "cognitect.test-runner" "-d" "bench" "-i" "benchmark"]}}}
