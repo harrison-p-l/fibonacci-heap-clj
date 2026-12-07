@@ -6,12 +6,15 @@ Originally part of [[https://github.com/harrison-p-l/datascript-shortest-path][d
 
 * Installation
 
+[[https://clojars.org/io.github.harrison-p-l/fibonacci-heap-clj][https://img.shields.io/clojars/v/io.github.harrison-p-l/fibonacci-heap-clj.svg]]
+
 #+begin_src clojure
 ;; deps.edn
-{:deps {io.github.harrison-p-l/fibonacci-heap-clj {:git/sha "164f85257f7aea811cc4ba855fadda2831a0db03"}}}
-#+end_src
+{:deps {io.github.harrison-p-l/fibonacci-heap-clj {:mvn/version "0.1.0"}}}
 
-The sha above is the latest commit on =main= when this was written. Any later commit works too, but it must be the full 40-character sha, since the repository has no release tags yet.
+;; Leiningen
+[io.github.harrison-p-l/fibonacci-heap-clj "0.1.0"]
+#+end_src
 
 * Usage
 
