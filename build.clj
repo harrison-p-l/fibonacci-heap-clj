@@ -8,6 +8,7 @@
 
   The version can also come from the VERSION environment variable. deploy reads
   CLOJARS_USERNAME and CLOJARS_PASSWORD (a Clojars deploy token)."
+  (:refer-clojure :exclude [test])
   (:require [clojure.tools.build.api :as b]))
 
 (def lib 'io.github.harrison-p-l/fibonacci-heap-clj)
