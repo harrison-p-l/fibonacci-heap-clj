@@ -8,8 +8,10 @@ Originally part of [[https://github.com/harrison-p-l/datascript-shortest-path][d
 
 #+begin_src clojure
 ;; deps.edn
-{:deps {io.github.harrison-p-l/fibonacci-heap-clj {:git/sha "..."}}}
+{:deps {io.github.harrison-p-l/fibonacci-heap-clj {:git/sha "164f85257f7aea811cc4ba855fadda2831a0db03"}}}
 #+end_src
+
+The sha above is the latest commit on =main= when this was written. Any later commit works too, but it must be the full 40-character sha, since the repository has no release tags yet.
 
 * Usage
 
