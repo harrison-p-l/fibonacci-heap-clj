@@ -56,7 +56,9 @@ To build or deploy from a local checkout instead:
 #+begin_src sh
 clojure -T:build jar     :version '"0.1.0"'  # target/fibonacci-heap-clj-0.1.0.jar
 clojure -T:build install :version '"0.1.0"'  # into ~/.m2
-CLOJARS_USERNAME=... CLOJARS_PASSWORD=... clojure -T:build deploy :version '"0.1.0"'
+CLOJARS_USERNAME=... CLOJARS_PASSWORD=... clojure -X:deploy \
+  :artifact '"target/fibonacci-heap-clj-0.1.0.jar"' \
+  :pom-file '"target/classes/META-INF/maven/io.github.harrison-p-l/fibonacci-heap-clj/pom.xml"'
 #+end_src
 
 * License
