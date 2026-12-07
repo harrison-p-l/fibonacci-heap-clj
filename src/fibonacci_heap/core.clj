@@ -71,7 +71,14 @@
          (check-node nodes k)))
      nodes))
 
-(deftype FibonacciHeap [min-k cmp roots nodes]
+;; The heap's algorithm runs on HeapCore, a type that implements only the
+;; two internal protocols. FibonacciHeap, the public type, implements many
+;; interfaces (IPersistentMap, java.util.Map, IHashEq, ...), and on JDKs before
+;; 23 every protocol call or instance check against a type with many
+;; interfaces pays for a longer secondary-supers scan (JDK-8180450). Keeping
+;; the hot loop on the narrow type keeps that cost to one conversion per
+;; public operation.
+(deftype HeapCore [min-k cmp roots nodes]
   Checked
     (check-nodes [this]
       (when debug
@@ -99,7 +106,7 @@
             (-> this
                 (cut parent k)
                 (cascading-cut parent))
-            (FibonacciHeap. min-k cmp roots (assoc-in nodes [k :mark] true))))))
+            (HeapCore. min-k cmp roots (assoc-in nodes [k :mark] true))))))
     (cut [_ parent k]
       (let [nodes (-> nodes
                       (check-nodes)
@@ -107,14 +114,14 @@
                       (assoc-in [k :parent] nil)
                       (assoc-in [k :mark] false))
             roots (conj roots k)]
-        (FibonacciHeap. min-k cmp roots nodes)))
+        (HeapCore. min-k cmp roots nodes)))
     (insert [_ k priority]
       (let [nodes         (->> priority
                                make-node
                                (assoc nodes k))
             roots         (conj (or roots #{}) k)
             [min-k nodes] (if min-k
-                            (let [min-k (if (p< (FibonacciHeap. min-k
+                            (let [min-k (if (p< (HeapCore. min-k
                                                                 cmp
                                                                 roots
                                                                 nodes)
@@ -125,7 +132,7 @@
                               [min-k nodes])
                             [k nodes])]
         (-> min-k
-            (FibonacciHeap. cmp roots nodes)
+            (HeapCore. cmp roots nodes)
             (check-nodes))))
     (link [_ parent k]
       (let [curr-parent (node-get k nodes :parent)
@@ -138,7 +145,7 @@
                             (update-in [parent :children] (fnil conj #{}) k)
                             (assoc-in [k :mark] false))
             roots       (disj roots k)]
-        (FibonacciHeap. min-k cmp roots nodes)))
+        (HeapCore. min-k cmp roots nodes)))
     (consolidate [_]
       (let [[roots nodes A]
             (loop [roots roots
@@ -159,7 +166,7 @@
                                       count)]
                       (if-let [y (get A d)]
                         (let [[k parent]  (if
-                                            (not (p< (FibonacciHeap. min-k
+                                            (not (p< (HeapCore. min-k
                                                                      cmp
                                                                      roots
                                                                      nodes)
@@ -171,7 +178,7 @@
                                             [(first ws) (disj ws x)]
                                             [next-w ws])
                               this        (-> min-k
-                                              (FibonacciHeap. cmp roots nodes)
+                                              (HeapCore. cmp roots nodes)
                                               (link k parent)
                                               ((fn [this]
                                                  (try
@@ -198,9 +205,9 @@
                  (remove nil?)
                  (reduce
                   (fn [x a]
-                    (if (p< (FibonacciHeap. min-k cmp roots nodes) a x) a x))
+                    (if (p< (HeapCore. min-k cmp roots nodes) a x) a x))
                   (first roots)))]
-        (FibonacciHeap. new-min cmp roots nodes)))
+        (HeapCore. new-min cmp roots nodes)))
     (remove-min [this]
       (if min-k
         (let [children    (node-get min-k nodes :children)
@@ -215,9 +222,9 @@
                               (dissoc min-k)
                               (check-nodes))]
           (if (empty? roots)
-            (FibonacciHeap. nil cmp roots nodes2)
+            (HeapCore. nil cmp roots nodes2)
             (-> min-k-right
-                (FibonacciHeap. cmp roots nodes2)
+                (HeapCore. cmp roots nodes2)
                 (check-nodes)
                 consolidate
                 (check-nodes))))
@@ -233,7 +240,7 @@
       (let [parent (node-get k nodes :parent)
             this   (-> nodes
                        (assoc-in [k :priority] priority)
-                       (->> (FibonacciHeap. min-k cmp roots))
+                       (->> (HeapCore. min-k cmp roots))
                        (as-> h
                          (if (and parent (or delete? (p< h k parent)))
                            (-> h
@@ -246,12 +253,16 @@
             roots  (.roots this)
             min-k  (.min-k this)
             min-k  (if (or delete?
-                           (p< (FibonacciHeap. min-k cmp roots nodes) k min-k))
+                           (p< (HeapCore. min-k cmp roots nodes) k min-k))
                      k
                      min-k)]
         (-> min-k
-            (FibonacciHeap. cmp roots nodes)
-            (check-nodes))))
+            (HeapCore. cmp roots nodes)
+            (check-nodes)))))
+
+(declare from-core)
+
+(deftype FibonacciHeap [min-k cmp roots nodes]
   Object
     (toString [this] (str (.seq this)))
     (equals [this o] (.equiv this o))
@@ -277,10 +288,10 @@
       (assert (or (nil? min-k) (contains? nodes min-k))
               {:min   min-k
                :nodes nodes})
-      (check-nodes this)
-      (if (contains? nodes k)
-        (decrease-priority this k priority)
-        (insert this k priority)))
+      (let [c (HeapCore. min-k cmp roots nodes)]
+        (from-core (if (contains? nodes k)
+                     (decrease-priority c k priority)
+                     (insert c k priority)))))
     (cons [this [k v]] (assoc this k v))
     (empty [_] (FibonacciHeap. nil cmp #{} {}))
     (equiv [this o]
@@ -293,20 +304,24 @@
     (entryAt [_ k]
       (when (contains? nodes k)
         (MapEntry. k (node-get k nodes :priority))))
+    ;; The minimum is known, so the first entry costs nothing; the rest are
+    ;; sorted only when walked. This keeps `empty?` and `first` constant time.
     (seq [_]
       (when-not (nil? min-k)
-        (->> nodes
-             (sort-by (comp :priority val) cmp)
-             (map (fn [[k node]] (MapEntry. k (:priority node))))
-             seq)))
+        (cons (MapEntry. min-k (node-get min-k nodes :priority))
+              (lazy-seq
+               (->> (dissoc nodes min-k)
+                    (sort-by (comp :priority val) cmp)
+                    (map (fn [[k node]] (MapEntry. k (:priority node)))))))))
     (without [this k]
       (if (contains? nodes k)
-        (-> this
+        (-> (HeapCore. min-k cmp roots nodes)
             (check-nodes)
             (decrease-priority k nil true)
             (check-nodes)
-            pop
-            (check-nodes))
+            remove-min
+            (check-nodes)
+            from-core)
         this))
   ILookup
     (valAt [_ k] (node-get k nodes :priority))
@@ -319,11 +334,12 @@
   IPersistentStack
     (peek [_]
       (when-not (nil? min-k) (MapEntry. min-k (node-get min-k nodes :priority))))
-    (pop [this]
-      (-> this
+    (pop [_]
+      (-> (HeapCore. min-k cmp roots nodes)
           (check-nodes)
           remove-min
-          (check-nodes)))
+          (check-nodes)
+          from-core))
   IReduce
     ;; Reduces over entries in priority order, lowest first.
     (reduce [this f]
@@ -339,6 +355,10 @@
 
 
 
+
+(defn- from-core
+  [^HeapCore c]
+  (FibonacciHeap. (.-min-k c) (.-cmp c) (.-roots c) (.-nodes c)))
 
 (defmethod print-method FibonacciHeap [o w] (print-method (seq o) w))
 
