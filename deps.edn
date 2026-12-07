@@ -15,4 +15,7 @@
                                  w01fe/fibonacci-heap                 {:mvn/version "0.0.1-SNAPSHOT"}
                                  criterium/criterium                  {:mvn/version "0.4.6"}
                                  shams/priority-queue                 {:mvn/version "0.1.2"}}
-                   :main-opts   ["-m" "cognitect.test-runner" "-d" "bench" "-i" "benchmark"]}}}
+                   :main-opts   ["-m" "cognitect.test-runner" "-d" "bench" "-i" "benchmark"]}
+           :build {:deps       {io.github.clojure/tools.build {:mvn/version "0.10.14"}
+                                slipset/deps-deploy           {:mvn/version "0.2.2"}}
+                   :ns-default build}}}
