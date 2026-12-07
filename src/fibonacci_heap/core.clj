@@ -190,8 +190,8 @@
                                                        (assoc (ex-data e)
                                                               :same-degree-roots
                                                               [k parent]))))))))
-                              roots       (.roots this)
-                              nodes       (.nodes this)
+                              roots       (.roots ^HeapCore this)
+                              nodes       (.nodes ^HeapCore this)
                               A           (assoc A d nil)
                               d           (inc d)]
                           (recur roots nodes A k ws next-w d))
@@ -249,9 +249,9 @@
                                (cascading-cut parent)
                                (check-nodes))
                            h)))
-            nodes  (.nodes this)
-            roots  (.roots this)
-            min-k  (.min-k this)
+            nodes  (.nodes ^HeapCore this)
+            roots  (.roots ^HeapCore this)
+            min-k  (.min-k ^HeapCore this)
             min-k  (if (or delete?
                            (p< (HeapCore. min-k cmp roots nodes) k min-k))
                      k
